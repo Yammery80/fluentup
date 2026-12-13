@@ -1,0 +1,97 @@
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-mist font-sans text-slate-700 antialiased;
+  }
+
+  h1, h2, h3 {
+    @apply text-brand;
+  }
+
+  :focus-visible {
+    outline: 2px solid #D4AF37;
+    outline-offset: 2px;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply btn bg-brand text-white shadow-sm hover:bg-brand-light;
+  }
+
+  .btn-gold {
+    @apply btn bg-gold text-brand-dark shadow-sm hover:brightness-105;
+  }
+
+  .btn-ghost {
+    @apply btn text-brand ring-1 ring-inset ring-slate-300 hover:bg-brand-tint;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10;
+  }
+
+  .card {
+    @apply rounded-2xl bg-white p-5 shadow-card ring-1 ring-slate-200/70;
+  }
+
+  /* Tablas del panel */
+  .card table {
+    @apply border-separate border-spacing-0;
+  }
+
+  .card thead,
+  .card thead tr {
+    background: #F8FAFD;
+  }
+
+  .card th {
+    @apply border-b border-slate-200 px-4 py-3 text-xs font-semibold tracking-wide text-slate-500;
+  }
+
+  .card td {
+    @apply border-b border-slate-100 px-4 py-3 text-slate-700;
+  }
+
+  .card tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .card tbody tr:hover td {
+    background: #F8FAFD;
+  }
+
+  .card td a,
+  .card td button.underline {
+    @apply font-semibold text-brand no-underline;
+  }
+
+  .card td a:hover,
+  .card td button.underline:hover {
+    text-decoration: underline;
+  }
+}

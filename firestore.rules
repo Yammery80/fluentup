@@ -1,0 +1,205 @@
+rules_version = '2';
+service cloud.firestore { match /databases/{db}/documents {
+  function signed() { return request.auth != null; }
+  function role() { return request.auth.token.role; }
+  function active() { return signed() && request.auth.token.active == true; }
+  function isAdmin() { return active() && role() == 'admin'; }
+  function isDir() { return active() && role() == 'directora'; }
+  function isStaff() { return isAdmin() || isDir(); }
+  function isMaestro() { return active() && role() == 'maestro'; }
+  function isTeacherOf(d) { return isMaestro() && d.teacherId == request.auth.uid; }
+  function canReadStudent(d) {
+    return isStaff() || isTeacherOf(d)
+      || (active() && role() == 'alumno' && d.userId == request.auth.uid)
+      || (active() && role() == 'padre' && request.auth.uid in d.guardianUids);
+  }
+
+  function studentDoc(sid) { return get(/databases/$(db)/documents/students/$(sid)).data; }
+  function teacherOfGroup(gid) { return isMaestro() && get(/databases/$(db)/documents/groups/$(gid)).data.teacherId == request.auth.uid; }
+  function okScore(x) { return x == null || (x is number && x >= 0 && x <= 10); }
+
+  // Dinero: lo lee el staff, el maestro del alumno, el padre vinculado y el contador. NUNCA se escribe desde el cliente.
+  function canReadMoney(d) {
+    return isStaff() || isTeacherOf(d) || (active() && role() == 'contador')
+      || (active() && role() == 'padre' && request.auth.uid in d.guardianUids);
+  }
+
+  function validBook(d) {
+    return d.title is string && d.title.size() >= 2 && d.title.size() <= 120 && d.author is string && d.author.size() <= 80
+      && d.description is string && d.description.size() <= 500 && d.priceCents is int && d.priceCents >= 0 && d.priceCents <= 10000000 && d.available is bool
+      && (!('coverUrl' in d) || (d.coverUrl is string && d.coverUrl.size() <= 500 && (d.coverUrl == '' || d.coverUrl.matches('https://.*'))))
+      && (!('linkUrl' in d) || (d.linkUrl is string && d.linkUrl.size() <= 500 && (d.linkUrl == '' || d.linkUrl.matches('https://.*'))))
+      && (!('whatsapp' in d) || (d.whatsapp is string && (d.whatsapp == '' || d.whatsapp.matches('[0-9]{10,15}'))))
+      && (!('buyUrl' in d) || (d.buyUrl is string && d.buyUrl.size() <= 500 && (d.buyUrl == '' || d.buyUrl.matches('https://.*'))));
+  }
+
+  function validAd(d) {
+    return d.title is string && d.title.size() >= 2 && d.title.size() <= 100
+      && d.description is string && d.description.size() <= 400
+      && d.badge is string && d.badge.size() <= 20
+      && d.linkLabel is string && d.linkLabel.size() <= 30
+      && d.kind in ['periodo','permanente'] && d.active is bool && d.days is int
+      && d.linkUrl is string && d.linkUrl.size() <= 500 && (d.linkUrl == '' || d.linkUrl.matches('https://.*'))
+      && d.imageUrl is string && d.imageUrl.size() <= 500 && (d.imageUrl == '' || d.imageUrl.matches('https://.*'))
+      && d.startDate is string && d.endDate is string
+      && (d.kind == 'permanente' || (d.startDate.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && d.endDate.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')));
+  }
+
+  function validStoreProduct(d) {
+    return d.title is string && d.title.size() >= 2 && d.title.size() <= 150
+      && d.description is string && d.description.size() <= 1500
+      && d.category in ['abecedario','vocabulario','gramatica','phonics','sight-words','comprension','crucigramas','recortables','colorear','computacion','docentes','paquetes']
+      && d.level is string && d.level.size() <= 20
+      && d.ageMin is int && d.ageMin >= 0 && d.ageMin <= 99 && d.ageMax is int && d.ageMax >= d.ageMin && d.ageMax <= 99
+      && d.pages is int && d.pages >= 1 && d.pages <= 2000
+      && d.samplePages is int && d.samplePages >= 0 && d.samplePages <= 200
+      && d.priceCents is int && d.priceCents >= 0 && d.priceCents <= 1000000
+      && d.badge is string && d.badge.size() <= 40
+      && d.coverUrl is string && d.coverUrl.size() <= 800 && (d.coverUrl == '' || d.coverUrl.matches('https://.*'))
+      && d.sampleUrl is string && d.sampleUrl.size() <= 800 && (d.sampleUrl == '' || d.sampleUrl.matches('https://.*'))
+      && d.hasFile is bool && d.featured is bool && d.active is bool
+      && (d.active == false || (d.hasFile == true && d.coverUrl != ''));   // solo se publica con portada y PDF completo
+  }
+
+  match /users/{uid} {
+    allow read: if active() && (request.auth.uid == uid || isStaff());
+    allow write: if false;                       // solo Cloud Functions
+  }
+  match /academySettings/{id} {
+    allow read: if true;
+    allow write: if false;                       // solo la función saveAcademySettings (valida y audita)
+  }
+  match /programs/{id} {
+    allow read: if active() || resource.data.published == true;   // los programas publicados alimentan los precios del sitio público
+    allow write: if isStaff();
+  }
+  match /groups/{id} {
+    allow read: if active();                     // nombre, horario y maestro: sin datos personales
+    allow create: if isStaff() || (isMaestro() && request.resource.data.teacherId == request.auth.uid);
+    allow update: if isStaff() || (isTeacherOf(resource.data) && request.resource.data.teacherId == resource.data.teacherId);
+  }
+  // Directorio de padres: lo escribe solo la función createUser.
+  // Plan de clases: sin datos personales; lo escribe el maestro del grupo (o staff).
+  match /lessons/{id} {
+    allow read: if active();
+    allow create: if (isStaff() || teacherOfGroup(request.resource.data.groupId)) && request.resource.data.status == 'programada';
+    allow update: if (isStaff() || teacherOfGroup(resource.data.groupId))
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+           ['date','time','topic','objective','description','activities','deliverables','materials','status','completedAt','updatedAt'])
+      && request.resource.data.status in ['programada','impartida','cancelada'];
+  }
+  match /guardians/{id} {
+    allow read: if isStaff() || isMaestro() || (active() && request.auth.uid == id);
+    allow write: if false;
+  }
+  match /students/{id} {
+    allow read: if canReadStudent(resource.data);
+    // guardianUids y userId solo los modifican las Cloud Functions.
+    allow create: if (isStaff() || (isMaestro() && request.resource.data.teacherId == request.auth.uid && teacherOfGroup(request.resource.data.groupId)))
+      && request.resource.data.guardianUids.size() == 0
+      && !('userId' in request.resource.data)
+      && request.resource.data.status == 'activo'
+      && request.resource.data.fullName is string && request.resource.data.fullName.size() >= 3;
+    allow update: if (isStaff() || isTeacherOf(resource.data))
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+           ['fullName','birthDate','phone','programId','modality','groupId','teacherId','enrollmentDate','estimatedEndDate','status','notes','updatedAt'])
+      && (isStaff() || (request.resource.data.teacherId == resource.data.teacherId
+            && (request.resource.data.groupId == resource.data.groupId || teacherOfGroup(request.resource.data.groupId))))
+      && request.resource.data.status in ['activo','suspendido','egresado','baja'];
+    // Asistencia, evaluaciones y videos: leen quienes pueden leer al alumno; escribe solo su maestro (o el administrador).
+    match /attendance/{lid} {
+      allow read: if canReadStudent(studentDoc(id));
+      allow write: if (isAdmin() || isTeacherOf(studentDoc(id))) && request.resource.data.status in ['presente','ausente','retardo','justificada'];
+    }
+    match /assessments/{aid} {
+      allow read: if canReadStudent(studentDoc(id));
+      allow write: if (isAdmin() || isTeacherOf(studentDoc(id)))
+        && okScore(request.resource.data.writtenScore) && okScore(request.resource.data.oralScore);
+    }
+    // Enlaces de video (Drive): solo alumno, sus padres vinculados, su maestro, directora y administrador.
+    match /videos/{vid} {
+      allow read: if canReadStudent(studentDoc(id));
+      allow write: if (isAdmin() || isTeacherOf(studentDoc(id)))
+        && request.resource.data.type in ['cultura','examen']
+        && request.resource.data.url.matches('https://(drive|docs)\\.google\\.com/.*')
+        && request.resource.data.accessConfirmed == true;
+    }
+    // Reportes mensuales: familia y alumno solo ven los APROBADOS; el flujo lo controlan las reglas.
+    match /reports/{rid} {
+      allow read: if isStaff() || isTeacherOf(studentDoc(id)) || (canReadStudent(studentDoc(id)) && resource.data.status == 'aprobado');
+      allow create: if isTeacherOf(studentDoc(id)) && request.resource.data.status == 'borrador';
+      allow update: if
+        (isTeacherOf(studentDoc(id)) && resource.data.status in ['borrador','devuelto'] && request.resource.data.status in ['borrador','revision'])
+        || ((isDir() || isAdmin()) && resource.data.status == 'revision' && request.resource.data.status in ['aprobado','devuelto']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewNote','reviewedBy','reviewedAt','updatedAt']));
+    }
+    match /payments/{pid} { allow read: if canReadMoney(studentDoc(id)); allow write: if false; }
+    match /expenses/{eid} { allow read: if (isStaff() || isTeacherOf(studentDoc(id)) || (active() && role() == 'contador')); allow write: if false; }
+    // Solicitudes de cancelación de clase: las ve la familia, el maestro y el staff; solo las escriben las funciones.
+    match /classRequests/{rid} { allow read: if canReadStudent(studentDoc(id)); allow write: if false; }
+    match /groupHistory/{hid} {
+      allow read: if canReadStudent(get(/databases/$(db)/documents/students/$(id)).data);
+      allow create: if isStaff() || isTeacherOf(get(/databases/$(db)/documents/students/$(id)).data);
+    }
+  }
+  // Calificaciones de todos los alumnos (indicador de rendimiento del dashboard).
+  match /{path=**}/assessments/{aid} { allow read: if isStaff(); }
+  // Consulta de reportes pendientes (directora/administrador) entre todos los alumnos.
+  match /{path=**}/reports/{rid} { allow read: if isStaff(); }
+  // Consultas entre alumnos (cobranza del contador, mis pagos del maestro).
+  match /{path=**}/payments/{pid} { allow read: if isStaff() || (active() && role() == 'contador') || (isMaestro() && resource.data.teacherId == request.auth.uid); }
+  match /{path=**}/expenses/{eid} { allow read: if isStaff() || (active() && role() == 'contador') || (isMaestro() && resource.data.teacherId == request.auth.uid); }
+  // Comunicados: los destinatarios se calculan en la función sendAnnouncement.
+  match /announcements/{aid} {
+    allow read: if active() && (request.auth.uid in resource.data.recipientUids || resource.data.senderId == request.auth.uid || isStaff());
+    allow write: if false;
+    match /reads/{uid} {
+      allow create: if active() && request.auth.uid == uid && uid in get(/databases/$(db)/documents/announcements/$(aid)).data.recipientUids;
+      allow read: if active() && (request.auth.uid == uid || get(/databases/$(db)/documents/announcements/$(aid)).data.senderId == request.auth.uid || isStaff());
+    }
+  }
+  // Entregas de dinero: las crea y confirma solo una Cloud Function.
+  match /cashHandoffs/{id} {
+    allow read: if isStaff() || (active() && role() == 'contador') || (isMaestro() && resource.data.teacherId == request.auth.uid);
+    allow write: if false;
+  }
+  // Pago a maestros y gastos operativos: solo Cloud Functions escriben.
+  match /teacherPayments/{id} {
+    allow read: if isStaff() || (active() && role() == 'contador') || (isMaestro() && resource.data.teacherId == request.auth.uid);
+    allow write: if false;
+  }
+  match /operatingExpenses/{id} { allow read: if isStaff() || (active() && role() == 'contador'); allow write: if false; }
+  // Distribución, entregas por concepto, movimientos y cortes de caja: lectura staff/contador; escritura solo Cloud Functions.
+  match /financialDistributions/{id} { allow read: if isStaff() || (active() && role() == 'contador'); allow write: if false; }
+  match /distributionPayouts/{id} { allow read: if isStaff() || (active() && role() == 'contador'); allow write: if false; }
+  match /cashMovements/{id} { allow read: if isStaff() || (active() && role() == 'contador'); allow write: if false; }
+  match /cashClosings/{id} { allow read: if isStaff() || (active() && role() == 'contador'); allow write: if false; }
+  match /{path=**}/classRequests/{rid} { allow read: if isStaff() || (isMaestro() && resource.data.teacherId == request.auth.uid); }
+  // Bitácora de auditoría: solo la lee el administrador; la escriben únicamente las Cloud Functions.
+  match /auditLogs/{id} { allow read: if isAdmin(); allow write: if false; }
+  // Catálogo de libros: lo ve cualquiera (solo los disponibles) y solo el administrador lo edita.
+  match /books/{id} {
+    allow read: if resource.data.available == true || isAdmin();
+    allow create, update: if isAdmin() && validBook(request.resource.data);
+    allow delete: if isAdmin();
+  }
+  // Pedidos de libros: los ve el administrador y quien los pidió; solo las funciones los escriben.
+  match /bookOrders/{id} { allow read: if isAdmin() || (active() && resource.data.buyerId == request.auth.uid); allow write: if false; }
+  // Anuncios de la página pública: los activos los ve cualquiera; solo el administrador los crea, edita y elimina.
+  match /siteAds/{id} {
+    allow read: if resource.data.active == true || isAdmin();
+    allow create, update: if isAdmin() && validAd(request.resource.data);
+    allow delete: if isAdmin();
+  }
+  // Tienda en línea: el catálogo publicado lo ve cualquiera; solo el administrador lo escribe. El PDF completo vive en Storage privado.
+  match /storeProducts/{id} {
+    allow read: if resource.data.active == true || isAdmin();
+    allow create, update: if isAdmin() && validStoreProduct(request.resource.data);
+    allow delete: if isAdmin();
+  }
+  // Tienda en línea · pedidos y accesos: solo los escriben las Cloud Functions. El comprador consulta su pedido por función (con su token privado).
+  match /storeOrders/{id} { allow read: if isAdmin(); allow write: if false; }
+  match /storeEntitlements/{id} { allow read: if isAdmin() || (active() && resource.data.buyerUid == request.auth.uid); allow write: if false; }
+  match /storePaymentEvents/{id} { allow read: if isAdmin(); allow write: if false; }
+  match /{col}/{id} { allow read, write: if false; }
+}}

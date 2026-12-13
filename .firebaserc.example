@@ -1,0 +1,1 @@
+{ "projects": { "default": "fluentup-demo", "prod": "fluentup-prod" } }

@@ -1,0 +1,194 @@
+{
+ "indexes": [
+  {
+   "collectionGroup": "announcements",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "recipientUids",
+     "arrayConfig": "CONTAINS"
+    },
+    {
+     "fieldPath": "createdAt",
+     "order": "DESCENDING"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "announcements",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "senderId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "createdAt",
+     "order": "DESCENDING"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "payments",
+   "queryScope": "COLLECTION_GROUP",
+   "fields": [
+    {
+     "fieldPath": "teacherId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "handoffStatus",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "date",
+     "order": "ASCENDING"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "payments",
+   "queryScope": "COLLECTION_GROUP",
+   "fields": [
+    {
+     "fieldPath": "handoffStatus",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "date",
+     "order": "ASCENDING"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "cashClosings",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "status",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "periodEnd",
+     "order": "ASCENDING"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "lessons",
+   "queryScope": "COLLECTION",
+   "fields": [
+    {
+     "fieldPath": "teacherId",
+     "order": "ASCENDING"
+    },
+    {
+     "fieldPath": "date",
+     "order": "ASCENDING"
+    }
+   ]
+  }
+ ],
+ "fieldOverrides": [
+  {
+   "collectionGroup": "reports",
+   "fieldPath": "status",
+   "indexes": [
+    {
+     "order": "ASCENDING",
+     "queryScope": "COLLECTION"
+    },
+    {
+     "order": "ASCENDING",
+     "queryScope": "COLLECTION_GROUP"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "payments",
+   "fieldPath": "date",
+   "indexes": [
+    {
+     "order": "ASCENDING",
+     "queryScope": "COLLECTION"
+    },
+    {
+     "order": "DESCENDING",
+     "queryScope": "COLLECTION"
+    },
+    {
+     "order": "ASCENDING",
+     "queryScope": "COLLECTION_GROUP"
+    },
+    {
+     "order": "DESCENDING",
+     "queryScope": "COLLECTION_GROUP"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "payments",
+   "fieldPath": "teacherId",
+   "indexes": [
+    {
+     "order": "ASCENDING",
+     "queryScope": "COLLECTION"
+    },
+    {
+     "order": "ASCENDING",
+     "queryScope": "COLLECTION_GROUP"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "expenses",
+   "fieldPath": "date",
+   "indexes": [
+    {
+     "order": "ASCENDING",
+     "queryScope": "COLLECTION"
+    },
+    {
+     "order": "DESCENDING",
+     "queryScope": "COLLECTION"
+    },
+    {
+     "order": "ASCENDING",
+     "queryScope": "COLLECTION_GROUP"
+    },
+    {
+     "order": "DESCENDING",
+     "queryScope": "COLLECTION_GROUP"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "expenses",
+   "fieldPath": "teacherId",
+   "indexes": [
+    {
+     "order": "ASCENDING",
+     "queryScope": "COLLECTION"
+    },
+    {
+     "order": "ASCENDING",
+     "queryScope": "COLLECTION_GROUP"
+    }
+   ]
+  },
+  {
+   "collectionGroup": "classRequests",
+   "fieldPath": "teacherId",
+   "indexes": [
+    {
+     "order": "ASCENDING",
+     "queryScope": "COLLECTION"
+    },
+    {
+     "order": "ASCENDING",
+     "queryScope": "COLLECTION_GROUP"
+    }
+   ]
+  }
+ ]
+}

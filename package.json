@@ -1,0 +1,33 @@
+{
+ "name": "fluent-up-academy",
+ "private": true,
+ "version": "0.1.0",
+ "type": "module",
+ "scripts": {
+  "dev": "vite",
+  "build": "tsc && vite build",
+  "preview": "vite preview",
+  "emulators": "firebase emulators:start",
+  "test": "npm run test:unit",
+  "test:unit": "tsc --ignoreConfig --outDir .tests-build --module commonjs --ignoreDeprecations 6.0 --target es2020 --strict --skipLibCheck functions/src/finance.ts functions/src/rules.ts src/lib/calc.ts src/lib/money.ts && node -e \"require('fs').writeFileSync('.tests-build/package.json','{\\\"type\\\":\\\"commonjs\\\"}')\" && node --test tests/unit/finance.test.cjs tests/unit/calc.test.cjs tests/unit/individual.test.cjs tests/unit/cancel.test.cjs tests/unit/books.test.cjs tests/unit/computing.test.cjs",
+  "test:rules": "firebase emulators:exec --only firestore \"node --test tests/rules/rules.test.mjs\""
+ },
+ "dependencies": {
+  "firebase": "^10.14.1",
+  "jspdf": "^2.5.2",
+  "react": "^18.3.1",
+  "react-dom": "^18.3.1",
+  "react-router-dom": "^6.26.2"
+ },
+ "devDependencies": {
+  "@firebase/rules-unit-testing": "^3.0.4",
+  "@types/react": "^18.3.5",
+  "@types/react-dom": "^18.3.0",
+  "@vitejs/plugin-react": "^4.7.0",
+  "autoprefixer": "^10.4.20",
+  "postcss": "^8.4.45",
+  "tailwindcss": "^3.4.10",
+  "typescript": "^5.5.4",
+  "vite": "^5.4.21"
+ }
+}

@@ -1,0 +1,7 @@
+node_modules
+dist
+.env
+functions/lib
+.tests-build
+cuenta-servicio.json
+cuenta-servicio.json
